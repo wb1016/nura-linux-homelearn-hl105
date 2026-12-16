@@ -1,0 +1,119 @@
+From: HL105 port maintainers
+Subject: ARM: rockchip: add HL105 board boot workarounds
+
+Two init-time hangs were found while bringing up the HL105 with the stock
+Rockchip loader: the rn5t618 PMIC regulator device_initcall and the dummy
+clockevent fallback registration. Scope both skips behind a dedicated
+CONFIG_HL105_BOARD_WORKAROUNDS symbol so other kernels keep upstream
+behaviour. The PMIC's RTC cell (RTC_HCTOSYS) and the arch timer are unaffected.
+
+These quirks are carried over from the diagnostics-heavy bring-up kernel and
+should be revisited once the PMIC regulator and CPU hotplug paths are enabled
+on this SoC.
+
+diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
+index ffbc7f386..eb0b6d407 100644
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -355,6 +355,7 @@ config ARCH_MULTIPLATFORM
+ 	  DEBUG_UNCOMPRESS, XIP_KERNEL and ZBOOT_ROM. If unsure, say Y.
+ 
+ source "arch/arm/Kconfig.platforms"
++source "arch/arm/Kconfig.hl105"
+ 
+ #
+ # This is sorted alphabetically by mach-* pathname.  However, plat-*
+diff --git a/arch/arm/Kconfig.hl105 b/arch/arm/Kconfig.hl105
+new file mode 100644
+index 000000000..c0a9cf284
+--- /dev/null
++++ b/arch/arm/Kconfig.hl105
+@@ -0,0 +1,16 @@
++# SPDX-License-Identifier: GPL-2.0-only
++#
++# Board-specific boot quirks for the homelearn HL105 (Rockchip RK3288W).
++# Only the device-specific linux-homelearn-hl105 kernel enables these; all
++# other kernels keep the upstream behaviour.
++
++config HL105_BOARD_WORKAROUNDS
++	bool "HL105 board boot workarounds"
++	depends on ARCH_ROCKCHIP && ARM
++	help
++	  Work around two boot hangs seen on the HL105 with the stock Rockchip
++	  loader: skip the rn5t618 PMIC regulator device_initcall and skip
++	  registering the dummy clockevent fallback (the arch timer is the
++	  primary clockevent). Both are board-specific quirks, not upstream
++	  fixes; they should be revisited once the PMIC and CPU hotplug paths
++	  are enabled on this SoC.
+diff --git a/drivers/clocksource/dummy_timer.c b/drivers/clocksource/dummy_timer.c
+index 6cee6dce5..a234f6f00 100644
+--- a/drivers/clocksource/dummy_timer.c
++++ b/drivers/clocksource/dummy_timer.c
+@@ -11,6 +11,7 @@
+ #include <linux/percpu.h>
+ #include <linux/cpumask.h>
+ 
++#ifndef CONFIG_HL105_BOARD_WORKAROUNDS
+ static DEFINE_PER_CPU(struct clock_event_device, dummy_timer_evt);
+ 
+ static int dummy_timer_starting_cpu(unsigned int cpu)
+@@ -27,11 +28,23 @@ static int dummy_timer_starting_cpu(unsigned int cpu)
+ 	clockevents_register_device(evt);
+ 	return 0;
+ }
++#endif
+ 
+ static int __init dummy_timer_register(void)
+ {
++#ifdef CONFIG_HL105_BOARD_WORKAROUNDS
++	/*
++	 * RK3288/HL105: the arch timer is already the primary clockevent
++	 * (timer_probe() succeeds), and the cpuhp callback that registers the
++	 * dummy fallback hangs on this board. Leave the fallback
++	 * unregistered; the arch timer is sufficient. Revisit once CPU
++	 * hotplug on this SoC is verified.
++	 */
++	return 0;
++#else
+ 	return cpuhp_setup_state(CPUHP_AP_DUMMY_TIMER_STARTING,
+ 				 "clockevents/dummy_timer:starting",
+ 				 dummy_timer_starting_cpu, NULL);
++#endif
+ }
+ early_initcall(dummy_timer_register);
+diff --git a/drivers/regulator/rn5t618-regulator.c b/drivers/regulator/rn5t618-regulator.c
+index 91808e073..c01c8496c 100644
+--- a/drivers/regulator/rn5t618-regulator.c
++++ b/drivers/regulator/rn5t618-regulator.c
+@@ -139,7 +139,7 @@ static int rn5t618_regulator_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static struct platform_driver rn5t618_regulator_driver = {
++static struct platform_driver rn5t618_regulator_driver __maybe_unused = {
+ 	.probe = rn5t618_regulator_probe,
+ 	.driver = {
+ 		.name	= "rn5t618-regulator",
+@@ -147,7 +147,22 @@ static struct platform_driver rn5t618_regulator_driver = {
+ 	},
+ };
+ 
++#ifndef CONFIG_HL105_BOARD_WORKAROUNDS
+ module_platform_driver(rn5t618_regulator_driver);
++#else
++/*
++ * RK3288/HL105: registering this driver from device_initcall never returns
++ * on this board. The PMIC's regulator cell is not needed to reach userspace
++ * (the board rails are fixed and the RTC/RTC_HCTOSYS comes from the MFD
++ * cell), so keep the platform driver unregistered under the HL105 quirk.
++ * Revisit when the rn5t618 PMIC path is enabled on this SoC.
++ */
++static int __init rn5t618_regulator_driver_init(void)
++{
++	return 0;
++}
++device_initcall(rn5t618_regulator_driver_init);
++#endif
+ 
+ MODULE_ALIAS("platform:rn5t618-regulator");
+ MODULE_AUTHOR("Beniamino Galvani <b.galvani@gmail.com>");

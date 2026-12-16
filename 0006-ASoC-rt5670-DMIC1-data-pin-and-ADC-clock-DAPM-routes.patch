@@ -1,0 +1,83 @@
+From: HL105 port maintainers
+Subject: ASoC: rt5670: add DMIC1 data pin DT property and ADC clock DAPM routes
+
+Mainline only muxes the DMIC pins from x86 DMI quirks, so on an ARM board
+the DMIC1 clock is never enabled. Parse the standard realtek,dmic1-data-pin
+property (1 = IN2P on the HL105) to select the pin and enable dmic_en.
+The ADC clock generator is also routed to the ADC digital filter widgets,
+otherwise the DMIC decimator stays silent with DMIC capture active.
+Expose SND_SOC_RT5670 in Kconfig so a mainline ARM machine driver can select
+it without an x86 machine driver.
+
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index 8e251e1d8..d136ae719 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -1892,7 +1892,7 @@ config SND_SOC_RT5668
+ 	depends on I2C
+ 
+ config SND_SOC_RT5670
+-	tristate
++	tristate "Realtek RT5670/RT5672 Codec"
+ 	depends on I2C
+ 
+ config SND_SOC_RT5677
+diff --git a/sound/soc/codecs/rt5670.c b/sound/soc/codecs/rt5670.c
+index 1d120b5dc..1da08dab3 100644
+--- a/sound/soc/codecs/rt5670.c
++++ b/sound/soc/codecs/rt5670.c
+@@ -14,6 +14,7 @@
+ #include <linux/pm_runtime.h>
+ #include <linux/i2c.h>
+ #include <linux/platform_device.h>
++#include <linux/property.h>
+ #include <linux/acpi.h>
+ #include <linux/spi/spi.h>
+ #include <linux/dmi.h>
+@@ -1977,6 +1978,12 @@ static const struct snd_soc_dapm_route rt5670_dapm_routes[] = {
+ 	{ "ADC Stereo2 Filter", NULL, "ADC STO2 ASRC", is_using_asrc },
+ 	{ "ADC Mono Left Filter", NULL, "ADC MONO L ASRC", is_using_asrc },
+ 	{ "ADC Mono Right Filter", NULL, "ADC MONO R ASRC", is_using_asrc },
++	/* The ADC clock generator (PR 0x3d bit 12) also clocks the ADC
++	 * digital filters, which are used by the DMIC capture paths. */
++	{ "ADC Stereo1 Filter", NULL, "ADC clock" },
++	{ "ADC Stereo2 Filter", NULL, "ADC clock" },
++	{ "ADC Mono Left Filter", NULL, "ADC clock" },
++	{ "ADC Mono Right Filter", NULL, "ADC clock" },
+ 	{ "DAC Mono Left Filter", NULL, "DAC MONO L ASRC", is_using_asrc },
+ 	{ "DAC Mono Right Filter", NULL, "DAC MONO R ASRC", is_using_asrc },
+ 	{ "DAC Stereo1 Filter", NULL, "DAC STO ASRC", is_using_asrc },
+@@ -3125,6 +3132,33 @@ static int rt5670_i2c_probe(struct i2c_client *i2c)
+ 		dev_info(&i2c->dev, "quirk JD mode 3\n");
+ 	}
+ 
++	if (!device_property_read_u32(&i2c->dev, "realtek,dmic1-data-pin",
++				      &val)) {
++		switch (val) {
++		case 0:
++			break;
++		case 1:
++			rt5670->dmic_en = true;
++			rt5670->dmic1_data_pin = RT5670_DMIC_DATA_IN2P;
++			dev_info(&i2c->dev, "DT: DMIC1 on IN2P pin\n");
++			break;
++		case 2:
++			rt5670->dmic_en = true;
++			rt5670->dmic1_data_pin = RT5670_DMIC_DATA_GPIO6;
++			dev_info(&i2c->dev, "DT: DMIC1 on GPIO6 pin\n");
++			break;
++		case 3:
++			rt5670->dmic_en = true;
++			rt5670->dmic1_data_pin = RT5670_DMIC_DATA_GPIO7;
++			dev_info(&i2c->dev, "DT: DMIC1 on GPIO7 pin\n");
++			break;
++		default:
++			dev_warn(&i2c->dev,
++				 "DT: invalid realtek,dmic1-data-pin %u\n", val);
++			break;
++		}
++	}
++
+ 	/*
+ 	 * Enable the emulated "DAC1 Playback Switch" by default to avoid
+ 	 * muting the output with older UCM profiles.

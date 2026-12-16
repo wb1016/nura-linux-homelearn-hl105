@@ -1,0 +1,19 @@
+From: HL105 port maintainers
+Subject: dt-bindings: bluetooth: add brcm,bcm4339-bt
+
+The Bluetooth half of the Ampak AP6335 (BCM4339 / BCM4335C0) is wired to
+UART0 on the HL105 and driven by hci_bcm through serdev. Add its compatible
+to the Broadcom Bluetooth DT binding so the board DTS validates.
+
+diff --git a/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml b/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml
+index 95501e858..b114b0bc7 100644
+--- a/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml
++++ b/Documentation/devicetree/bindings/net/bluetooth/brcm,bluetooth.yaml
+@@ -24,6 +24,7 @@ properties:
+           - brcm,bcm4329-bt
+           - brcm,bcm4330-bt
+           - brcm,bcm4334-bt
++          - brcm,bcm4339-bt
+           - brcm,bcm43430a0-bt
+           - brcm,bcm43430a1-bt
+           - brcm,bcm43438-bt

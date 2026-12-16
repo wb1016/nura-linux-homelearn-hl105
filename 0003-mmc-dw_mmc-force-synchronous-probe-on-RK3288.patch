@@ -1,0 +1,43 @@
+From: HL105 port maintainers
+Subject: mmc: dw_mmc: force synchronous probe on RK3288/HL105
+
+With PROBE_PREFER_ASYNCHRONOUS the DW-MMC probe hangs holding the device
+lock on this board and the eMMC never enumerates. Both the Rockchip platform
+driver and the generic platform driver must use the default (synchronous)
+strategy. This is a board-specific quirk for the HL105 kernel, not something
+to apply to other Rockchip boards.
+
+diff --git a/drivers/mmc/host/dw_mmc-pltfm.c b/drivers/mmc/host/dw_mmc-pltfm.c
+index cf38bb118..3d6ad1bb9 100644
+--- a/drivers/mmc/host/dw_mmc-pltfm.c
++++ b/drivers/mmc/host/dw_mmc-pltfm.c
+@@ -124,7 +124,8 @@ static struct platform_driver dw_mci_pltfm_driver = {
+ 	.remove		= dw_mci_pltfm_remove,
+ 	.driver		= {
+ 		.name		= "dw_mmc",
+-		.probe_type	= PROBE_PREFER_ASYNCHRONOUS,
++		/* RK3288/HL105: synchronous probe, see dw_mmc-rockchip.c. */
++		.probe_type	= PROBE_DEFAULT_STRATEGY,
+ 		.of_match_table	= dw_mci_pltfm_match,
+ 		.pm		= pm_ptr(&dw_mci_pmops),
+ 	},
+diff --git a/drivers/mmc/host/dw_mmc-rockchip.c b/drivers/mmc/host/dw_mmc-rockchip.c
+index 75c82ff20..c9fb38324 100644
+--- a/drivers/mmc/host/dw_mmc-rockchip.c
++++ b/drivers/mmc/host/dw_mmc-rockchip.c
+@@ -644,7 +644,14 @@ static struct platform_driver dw_mci_rockchip_pltfm_driver = {
+ 	.remove		= dw_mci_rockchip_remove,
+ 	.driver		= {
+ 		.name		= "dwmmc_rockchip",
+-		.probe_type	= PROBE_PREFER_ASYNCHRONOUS,
++		/*
++		 * RK3288/HL105: probe synchronously. With
++		 * PROBE_PREFER_ASYNCHRONOUS the async probe hangs holding the
++		 * device lock on this board and wedges the init thread at the
++		 * DW-MMC initcall window, so the eMMC never enumerates.
++		 * This is a board-specific quirk, not an upstream fix.
++		 */
++		.probe_type	= PROBE_DEFAULT_STRATEGY,
+ 		.of_match_table	= dw_mci_rockchip_match,
+ 		.pm		= pm_ptr(&dw_mci_rockchip_dev_pm_ops),
+ 	},

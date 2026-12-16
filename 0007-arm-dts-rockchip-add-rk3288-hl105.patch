@@ -1,0 +1,552 @@
+From: HL105 port maintainers
+Subject: ARM: dts: rockchip: add rk3288-hl105
+
+Add the HL105 education tablet: RK3288W, 2 GiB RAM, 800x1280 DSI panel
+with Goodix GT928 touch and Wacom EMR pen, Ricoh RN5T619 PMIC, RT5670 audio
+with DMIC1 microphone and headphone jack detect, AP6335 SDIO Wi-Fi and UART
+Bluetooth, Mali-T760 GPU (panfrost) and the two ST LSM330 IIO sensors.
+The eMMC card node carries the stock Rockchip parameter partition map so
+mainline exposes the same p1..p13 labels as the vendor firmware.
+
+diff --git a/arch/arm/boot/dts/rockchip/Makefile b/arch/arm/boot/dts/rockchip/Makefile
+index e9f9e0ac3..56aeddf23 100644
+--- a/arch/arm/boot/dts/rockchip/Makefile
++++ b/arch/arm/boot/dts/rockchip/Makefile
+@@ -27,6 +27,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
+ 	rk3288-firefly-beta.dtb \
+ 	rk3288-firefly.dtb \
+ 	rk3288-firefly-reload.dtb \
++	rk3288-hl105.dtb \
+ 	rk3288-miqi.dtb \
+ 	rk3288-phycore-rdk.dtb \
+ 	rk3288-popmetal.dtb \
+diff --git a/arch/arm/boot/dts/rockchip/rk3288-hl105.dts b/arch/arm/boot/dts/rockchip/rk3288-hl105.dts
+new file mode 100644
+index 000000000..90959be70
+--- /dev/null
++++ b/arch/arm/boot/dts/rockchip/rk3288-hl105.dts
+@@ -0,0 +1,524 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * homelearn HL105 education tablet
++ *
++ * Rockchip RK3288W, 2 GiB LPDDR2, 32 GiB eMMC, 800x1280 MIPI-DSI panel.
++ * The board values below were recovered from the vendor device tree and
++ * verified against the stock Android 6.0.1 kernel.
++ */
++
++/dts-v1/;
++
++/* The vendor 3.10 kernel keeps its last_log in this 512 KiB window. Keep it
++ * reserved so mainline never allocates memory the stock kernel may use. */
++/memreserve/ 0x1d900000 0x80000;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++#include <dt-bindings/pwm/pwm.h>
++#include <dt-bindings/input/input.h>
++#include "rk3288.dtsi"
++
++/ {
++	model = "HL105 education tablet";
++	compatible = "homelearn,hl105", "rockchip,rk3288";
++
++	chosen {
++		/* The stock console (ttyFIQ0, UART2 @ 1500000n8) is not brought
++		 * out to an accessible pad. The node stays disabled; stdout-path
++		 * is kept for a future UART adapter and is harmless meanwhile. */
++		stdout-path = "serial2:1500000n8";
++	};
++
++	aliases {
++		serial0 = &uart0;
++		serial2 = &uart2;
++		/* eMMC stays mmc0/mmcblk0 and the SDIO Wi-Fi controller mmc1,
++		 * matching the numbering used by the stock firmware. */
++		mmc0 = &emmc;
++		mmc1 = &sdio0;
++	};
++
++	memory@0 {
++		device_type = "memory";
++		reg = <0x0 0x0 0x0 0x80000000>;	/* 2 GiB */
++	};
++
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		pwms = <&pwm0 0 35000 0>;		/* 35000 ns period */
++		enable-gpios = <&gpio7 RK_PA2 GPIO_ACTIVE_HIGH>;
++		default-brightness-level = <130>;
++	};
++
++	/* The board rails are hard-wired; the switching regulators live inside
++	 * the PMIC and the two Silergy bucks. They are described as fixed
++	 * supplies for the consumers that need a regulator lookup. */
++	vcc_io: regulator-vccio {
++		compatible = "regulator-fixed";
++		regulator-name = "vccio";
++		regulator-always-on;
++		regulator-boot-on;
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++	};
++
++	vcc_18: regulator-vcc18 {
++		compatible = "regulator-fixed";
++		regulator-name = "vcc_18";
++		regulator-always-on;
++		regulator-boot-on;
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++	};
++
++	vcc_sd: regulator-vccsd {
++		compatible = "regulator-fixed";
++		regulator-name = "vcc_sd";
++		regulator-always-on;
++		regulator-boot-on;
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++	};
++
++	vcc_wl: regulator-vccwl {
++		compatible = "regulator-fixed";
++		regulator-name = "vcc_wl";	/* Wi-Fi / SDIO reference: 1.8 V */
++		regulator-always-on;
++		regulator-boot-on;
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++	};
++
++	sdio_pwrseq: sdio-pwrseq {
++		compatible = "mmc-pwrseq-simple";
++		pinctrl-names = "default";
++		pinctrl-0 = <&wifi_enable>;
++		reset-gpios = <&gpio4 RK_PD4 GPIO_ACTIVE_LOW>;
++		post-power-on-delay-ms = <100>;
++	};
++
++	sound {
++		compatible = "simple-audio-card";
++		simple-audio-card,name = "HL105-RT5670";
++		simple-audio-card,format = "i2s";
++		simple-audio-card,mclk-fs = <256>;
++		simple-audio-card,bitclock-master = <&i2s>;
++		simple-audio-card,frame-master = <&i2s>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&headsets_det>;
++		simple-audio-card,hp-det-gpios = <&gpio7 RK_PB5 GPIO_ACTIVE_LOW>;
++
++		simple-audio-card,cpu {
++			sound-dai = <&i2s>;
++		};
++
++		simple-audio-card,codec {
++			sound-dai = <&codec>;
++		};
++	};
++};
++
++/* 512 KiB pstore/ramoops in the 2 MiB gap below the 16 MiB CMA window at
++ * 0x1e000000, outside the vendor last_log area. */
++&{/reserved-memory} {
++	ramoops: ramoops@1d980000 {
++		compatible = "ramoops";
++		reg = <0x0 0x1d980000 0x0 0x80000>;
++		console-size = <0x60000>;	/* 384 KiB */
++		pmsg-size = <0x10000>;		/* 64 KiB */
++		record-size = <0x10000>;	/* 64 KiB */
++		ftrace-size = <0>;
++	};
++};
++
++/* eMMC and the live Rockchip parameter partition map. The kernel only
++ * enumerates these fixed partitions through the mmc-card child node. */
++&emmc {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	bus-width = <8>;
++	non-removable;
++	cap-mmc-highspeed;
++	disable-wp;
++	pinctrl-names = "default";
++	pinctrl-0 = <&emmc_clk &emmc_cmd &emmc_bus8>;
++	vmmc-supply = <&vcc_io>;
++	vqmmc-supply = <&vcc_18>;
++	status = "okay";
++
++	card@0 {
++		compatible = "mmc-card";
++		reg = <0>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <2>;
++			#size-cells = <2>;
++
++			uboot@800000 {
++				label = "uboot";
++				reg = <0x0 0x800000 0x0 0x400000>;
++			};
++
++			misc@c00000 {
++				label = "misc";
++				reg = <0x0 0xc00000 0x0 0x400000>;
++			};
++
++			resource@1000000 {
++				label = "resource";
++				reg = <0x0 0x1000000 0x0 0x1000000>;
++			};
++
++			kernel@2000000 {
++				label = "kernel";
++				reg = <0x0 0x2000000 0x0 0x1000000>;
++			};
++
++			boot@3000000 {
++				label = "boot";
++				reg = <0x0 0x3000000 0x0 0x2000000>;
++			};
++
++			recovery@5000000 {
++				label = "recovery";
++				reg = <0x0 0x5000000 0x0 0x2000000>;
++			};
++
++			backup@7000000 {
++				label = "backup";
++				reg = <0x0 0x7000000 0x0 0x3400000>;
++			};
++
++			cache@a400000 {
++				label = "cache";
++				reg = <0x0 0xa400000 0x0 0x8000000>;
++			};
++
++			kpanic@12400000 {
++				label = "kpanic";
++				reg = <0x0 0x12400000 0x0 0x400000>;
++			};
++
++			system@12800000 {
++				label = "system";
++				reg = <0x0 0x12800000 0x0 0x60000000>;
++			};
++
++			metadata@72800000 {
++				label = "metadata";
++				reg = <0x0 0x72800000 0x0 0x1000000>;
++			};
++
++			radical_update@b3800000 {
++				label = "radical_update";
++				reg = <0x0 0xb3800000 0x0 0x4000000>;
++			};
++
++			userdata@b7800000 {
++				label = "userdata";
++				reg = <0x0 0xb7800000 0x6 0x90400000>;
++			};
++		};
++	};
++};
++
++/* USB OTG (ff580000) is the only host-facing port. In peripheral mode it
++ * provides the configfs USB gadget (ACM serial and NCM/RNDIS networking). */
++&usb_otg {
++	dr_mode = "peripheral";
++	status = "okay";
++};
++
++&usbphy {
++	status = "okay";
++};
++
++/* Bluetooth (AP6335/BCM4339) on UART0. Mirrors the upstream veyron
++ * Broadcom wiring: BT_REG_ON, BT_WAKE and HOST_WAKE on GPIO4. */
++&uart0 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&uart0_xfer &uart0_cts &uart0_rts>;
++	status = "okay";
++
++	bluetooth {
++		compatible = "brcm,bcm4339-bt";
++		pinctrl-names = "default";
++		pinctrl-0 = <&bt_enable_l>, <&bt_host_wake_l>, <&bt_dev_wake>;
++		shutdown-gpios = <&gpio4 RK_PD5 GPIO_ACTIVE_HIGH>;
++		device-wakeup-gpios = <&gpio4 RK_PD2 GPIO_ACTIVE_HIGH>;
++		interrupt-parent = <&gpio4>;
++		interrupts = <RK_PD7 IRQ_TYPE_EDGE_FALLING>;
++		interrupt-names = "host-wakeup";
++		vbat-supply = <&vcc_io>;
++		vddio-supply = <&vcc_wl>;
++		max-speed = <1500000>;
++	};
++};
++
++/* The microSD slot is mechanically unreliable on this board; the SD
++ * controller stays disabled (SDIO0 above is the Wi-Fi controller). */
++&sdmmc {
++	bus-width = <4>;
++	cap-sd-highspeed;
++	disable-wp;
++	card-detect-delay = <200>;
++	broken-cd;
++	pinctrl-names = "default";
++	pinctrl-0 = <&sdmmc_clk &sdmmc_cmd &sdmmc_cd &sdmmc_bus4>;
++	vmmc-supply = <&vcc_sd>;
++	vqmmc-supply = <&vcc_sd>;
++	status = "disabled";
++};
++
++/* SDIO Wi-Fi: BCM4339 in an Ampak AP6335, SDR104 @ 100 MHz.
++ * vmmc must advertise 3.3 V in its OCR mask; vqmmc is the 1.8 V I/O rail. */
++&sdio0 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	non-removable;
++	bus-width = <4>;
++	cap-sd-highspeed;
++	cap-sdio-irq;
++	keep-power-in-suspend;
++	max-frequency = <100000000>;
++	mmc-pwrseq = <&sdio_pwrseq>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&sdio0_bus4 &sdio0_cmd &sdio0_clk>;
++	sd-uhs-sdr12;
++	sd-uhs-sdr25;
++	sd-uhs-sdr50;
++	sd-uhs-sdr104;
++	vmmc-supply = <&vcc_io>;
++	vqmmc-supply = <&vcc_wl>;
++	status = "okay";
++
++	wifi@1 {
++		compatible = "brcm,bcm4339-fmac", "brcm,bcm4329-fmac";
++		reg = <1>;
++		interrupt-parent = <&gpio4>;
++		interrupts = <RK_PD6 IRQ_TYPE_LEVEL_LOW>;
++		interrupt-names = "host-wake";
++		pinctrl-names = "default";
++		pinctrl-0 = <&wifi_host_wake>;
++	};
++};
++
++&vopb {
++	status = "okay";
++};
++
++&pwm0 {
++	status = "okay";
++};
++
++&mipi_dsi {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	status = "okay";
++
++	panel@0 {
++		compatible = "homelearn,hl105-dsi";
++		reg = <0>;
++		backlight = <&backlight>;
++		reset-gpios = <&gpio7 RK_PA4 GPIO_ACTIVE_LOW>;
++
++		port {
++			panel_in_dsi: endpoint {
++				remote-endpoint = <&dsi_out_panel>;
++			};
++		};
++	};
++};
++
++&mipi_out {
++	dsi_out_panel: endpoint {
++		remote-endpoint = <&panel_in_dsi>;
++	};
++};
++
++&hdmi {
++	status = "disabled";	/* no HDMI connector on this tablet */
++};
++
++/* Mali-T760 (panfrost). vdd_gpu is the syr828 at i2c0 0x41, bound by the
++ * fan53555 regulator driver, so devfreq can scale voltage with the OPPs. */
++&gpu {
++	mali-supply = <&syr828>;
++	status = "okay";
++};
++
++/* Vendor-qualified GPU DVFS points replace mainline's generic top two. */
++&gpu_opp_table {
++	/delete-node/ opp-400000000;
++	/delete-node/ opp-600000000;
++
++	opp-420000000 {
++		opp-hz = /bits/ 64 <420000000>;
++		opp-microvolt = <1100000>;
++	};
++	opp-500000000 {
++		opp-hz = /bits/ 64 <500000000>;
++		opp-microvolt = <1200000>;
++	};
++};
++
++&i2c0 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	syr827: regulator@40 {
++		compatible = "silergy,syr827";
++		reg = <0x40>;
++		regulator-name = "vdd_arm";
++		regulator-min-microvolt = <850000>;
++		regulator-max-microvolt = <1350000>;
++		regulator-always-on;
++	};
++
++	syr828: regulator@41 {
++		compatible = "silergy,syr828";
++		reg = <0x41>;
++		regulator-name = "vdd_gpu";
++		regulator-min-microvolt = <850000>;
++		regulator-max-microvolt = <1350000>;
++		regulator-always-on;
++	};
++
++	pmic: pmic@32 {
++		/* Mainline rn5t618 only exposes the RTC cell for rc5t619. */
++		compatible = "ricoh,rc5t619";
++		reg = <0x32>;
++		status = "okay";
++	};
++
++	gauge: gauge@62 {
++		compatible = "cellwise,cw2015";
++		reg = <0x62>;
++	};
++
++	rtc: rtc@51 {
++		compatible = "haoyu,hym8563";
++		reg = <0x51>;
++	};
++};
++
++/* Two ST sensors are populated: lsm330 accel @1e (WAI 0x40) and
++ * lsm330 gyro @6a (WAI 0xd4). The other vendor DT positions are empty. */
++&i2c1 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	accel: accelerometer@1e {
++		compatible = "st,lsm330-accel";
++		reg = <0x1e>;
++		status = "okay";
++	};
++
++	gyro: gyroscope@6a {
++		compatible = "st,lsm330-gyro";
++		reg = <0x6a>;
++		status = "okay";
++	};
++};
++
++&i2c2 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	codec: rt5670@1c {
++		compatible = "rt5670";
++		reg = <0x1c>;
++		#sound-dai-cells = <0>;
++		/* Main microphone is DMIC1 with data on IN2P. The mainline
++		 * rt5670 driver muxes the pin from this DT property. */
++		realtek,dmic1-data-pin = <1>;
++	};
++};
++
++&i2c4 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	touchscreen@5d {
++		compatible = "goodix,gt928";
++		reg = <0x5d>;
++		interrupt-parent = <&gpio7>;
++		interrupts = <RK_PA6 IRQ_TYPE_LEVEL_LOW>;
++		irq-gpios = <&gpio7 RK_PA6 GPIO_ACTIVE_HIGH>;
++		reset-gpios = <&gpio7 RK_PA5 GPIO_ACTIVE_HIGH>;
++		AVDD28-supply = <&vcc_io>;
++		VDDIO-supply = <&vcc_18>;
++		touchscreen-size-x = <800>;
++		touchscreen-size-y = <1280>;
++		touchscreen-inverted-x;
++		touchscreen-inverted-y;
++	};
++
++	pen@9 {
++		compatible = "wacom_i2c";
++		reg = <0x09>;
++		interrupt-parent = <&gpio8>;
++		interrupts = <RK_PA2 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&gpio8 RK_PA3 GPIO_ACTIVE_HIGH>;
++		/* The digitizer is mounted 90 degrees to the portrait panel.
++		 * The driver applies inversion before swapping, yielding
++		 * ABS_X 0..13536 / ABS_Y 0..21658 (aspect 0.625). Do not set
++		 * touchscreen-size-x/y here: the inversion needs the chip max. */
++		touchscreen-swapped-x-y;
++		touchscreen-inverted-x;
++	};
++};
++
++&i2s {
++	status = "okay";
++};
++
++&saradc {
++	status = "okay";
++	vref-supply = <&vcc_18>;
++};
++
++&wdt {
++	status = "disabled";
++};
++
++/* CPU DVFS is disabled: vdd_arm has no cpu-supply link, so cpufreq-dt
++ * would scale ARMCLK with the rail held at the bootloader's fixed voltage. */
++&cpu0 { /delete-property/ operating-points-v2; };
++&cpu1 { /delete-property/ operating-points-v2; };
++&cpu2 { /delete-property/ operating-points-v2; };
++&cpu3 { /delete-property/ operating-points-v2; };
++
++&pinctrl {
++	headsets {
++		headsets_det: headset-det {
++			rockchip,pins = <7 RK_PB5 RK_FUNC_GPIO &pcfg_pull_up>;
++		};
++	};
++
++	sdio {
++		wifi_enable: wifi-enable {
++			rockchip,pins = <4 RK_PD4 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		wifi_host_wake: wifi-host-wake {
++			rockchip,pins = <4 RK_PD6 RK_FUNC_GPIO &pcfg_pull_up>;
++		};
++	};
++
++	bluetooth {
++		bt_enable_l: bt-enable-l {
++			rockchip,pins = <4 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		bt_dev_wake: bt-dev-wake {
++			rockchip,pins = <4 RK_PD2 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		bt_host_wake_l: bt-host-wake-l {
++			rockchip,pins = <4 RK_PD7 RK_FUNC_GPIO &pcfg_pull_up>;
++		};
++	};
++};
