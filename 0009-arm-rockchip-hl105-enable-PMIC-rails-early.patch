@@ -23,7 +23,7 @@ keep their reset defaults, in particular flash0 (eMMC) stays at its
 
 --- a/arch/arm/boot/dts/rockchip/rk3288-hl105.dts
 +++ b/arch/arm/boot/dts/rockchip/rk3288-hl105.dts
-@@ -51,39 +51,13 @@
+@@ -52,39 +52,13 @@
  		default-brightness-level = <130>;
  	};
  
@@ -69,7 +69,7 @@ keep their reset defaults, in particular flash0 (eMMC) stays at its
  		regulator-always-on;
  		regulator-boot-on;
  		regulator-min-microvolt = <1800000>;
-@@ -322,6 +296,7 @@
+@@ -390,6 +364,7 @@
  		compatible = "homelearn,hl105-dsi";
  		reg = <0>;
  		backlight = <&backlight>;
@@ -77,22 +77,22 @@ keep their reset defaults, in particular flash0 (eMMC) stays at its
  		reset-gpios = <&gpio7 RK_PA4 GPIO_ACTIVE_LOW>;
  
  		port {
-@@ -338,6 +313,14 @@
+@@ -404,6 +379,14 @@
+ 	dsi_out_panel: endpoint {
+ 		remote-endpoint = <&panel_in_dsi>;
  	};
- };
- 
++};
++
 +&io_domains {
 +	status = "okay";
 +
 +	/* SDIO0 (APIO3_VDD) is 1.8 V on the AP6335; leave the other IO
 +	 * domains at their reset defaults (GRF 0x380 = 0x4, flash0 1.8 V). */
 +	wifi-supply = <&io_wifi_1v8>;
-+};
-+
- &hdmi {
- 	status = "disabled";	/* no HDMI connector on this tablet */
  };
-@@ -387,10 +370,149 @@
+ 
+ &hdmi {
+@@ -455,10 +438,149 @@
  	};
  
  	pmic: pmic@32 {
@@ -243,7 +243,7 @@ keep their reset defaults, in particular flash0 (eMMC) stays at its
  	};
  
  	gauge: gauge@62 {
-@@ -461,6 +583,7 @@
+@@ -529,6 +651,7 @@
  		reg = <0x09>;
  		interrupt-parent = <&gpio8>;
  		interrupts = <RK_PA2 IRQ_TYPE_LEVEL_LOW>;

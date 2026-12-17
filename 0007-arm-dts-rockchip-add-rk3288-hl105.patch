@@ -25,7 +25,7 @@ new file mode 100644
 index 000000000..90959be70
 --- /dev/null
 +++ b/arch/arm/boot/dts/rockchip/rk3288-hl105.dts
-@@ -0,0 +1,524 @@
+@@ -0,0 +1,606 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +/*
 + * homelearn HL105 education tablet
@@ -61,10 +61,11 @@ index 000000000..90959be70
 +	aliases {
 +		serial0 = &uart0;
 +		serial2 = &uart2;
-+		/* eMMC stays mmc0/mmcblk0 and the SDIO Wi-Fi controller mmc1,
-+		 * matching the numbering used by the stock firmware. */
++		/* eMMC stays mmc0/mmcblk0 and the SDIO Wi-Fi controller mmc1;
++		 * the removable microSD slot is mmc2. */
 +		mmc0 = &emmc;
 +		mmc1 = &sdio0;
++		mmc2 = &sdmmc;
 +	};
 +
 +	memory@0 {
@@ -116,6 +117,51 @@ index 000000000..90959be70
 +		regulator-boot-on;
 +		regulator-min-microvolt = <1800000>;
 +		regulator-max-microvolt = <1800000>;
++	};
++
++	/* USB VBUS controls, matching the vendor usb_control / 5v_en setup:
++	 * GPIO7_C4 (otg_5v_gpio) 5 V boost enable, active high;
++	 * GPIO0_B5 (host_drv_gpio) host0 switch, active high;
++	 * GPIO0_B4 (otg_drv_gpio) USB-A/host1 switch, active low. */
++	vcc_5v: regulator-vcc-5v {
++		compatible = "regulator-fixed";
++		enable-active-high;
++		gpio = <&gpio7 RK_PC4 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&usb_5v_en>;
++		regulator-name = "vcc_5v";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		regulator-always-on;
++		regulator-boot-on;
++		startup-delay-us = <100000>;
++	};
++
++	vcc_host_5v: regulator-vcc-host-5v {
++		compatible = "regulator-fixed";
++		enable-active-high;
++		vin-supply = <&vcc_5v>;
++		gpio = <&gpio0 RK_PB5 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&host_vbus_drv>;
++		regulator-name = "vcc_host_5v";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		regulator-always-on;
++		regulator-boot-on;
++	};
++
++	vcc_otg_5v: regulator-vcc-otg-5v {
++		compatible = "regulator-fixed";
++		vin-supply = <&vcc_5v>;
++		gpio = <&gpio0 RK_PB4 GPIO_ACTIVE_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&otg_vbus_drv>;
++		regulator-name = "vcc_otg_5v";
++		regulator-min-microvolt = <5000000>;
++		regulator-max-microvolt = <5000000>;
++		regulator-always-on;
++		regulator-boot-on;
 +	};
 +
 +	sdio_pwrseq: sdio-pwrseq {
@@ -252,10 +298,32 @@ index 000000000..90959be70
 +	};
 +};
 +
-+/* USB OTG (ff580000) is the only host-facing port. In peripheral mode it
-+ * provides the configfs USB gadget (ACM serial and NCM/RNDIS networking). */
++/* micro-USB-B OTG (ff580000): peripheral mode provides the configfs USB
++ * gadget (ACM serial and NCM/RNDIS networking) to a host PC. */
 +&usb_otg {
 +	dr_mode = "peripheral";
++	status = "okay";
++};
++
++/* USB host controllers: host0 EHCI/OHCI (ff500000/ff520000, PHY usbphy1)
++ * carries the on-board 05e3:0608 USB2 hub; the USB-A connector is wired to
++ * the DWC2 host1 controller (ff540000, PHY usbphy2). VBUS switches are the
++ * GPIO0_B5 / GPIO0_B4 / GPIO7_C4 regulators above. The HL105 is an RK3288W,
++ * where OHCI works. */
++&usbphy1 {
++	vbus-supply = <&vcc_host_5v>;
++};
++
++&usb_host0_ehci {
++	status = "okay";
++};
++
++&usb_host0_ohci {
++	status = "okay";
++};
++
++&usb_host1 {
++	vbus-supply = <&vcc_otg_5v>;
 +	status = "okay";
 +};
 +
@@ -285,8 +353,8 @@ index 000000000..90959be70
 +	};
 +};
 +
-+/* The microSD slot is mechanically unreliable on this board; the SD
-+ * controller stays disabled (SDIO0 above is the Wi-Fi controller). */
++/* microSD slot (ff0c0000, mmc2), 4-bit 3.3 V from the PMIC LDO4 (vcc_sd).
++ * Card detect is polled (broken-cd). SDIO0 above is the Wi-Fi controller. */
 +&sdmmc {
 +	bus-width = <4>;
 +	cap-sd-highspeed;
@@ -297,7 +365,7 @@ index 000000000..90959be70
 +	pinctrl-0 = <&sdmmc_clk &sdmmc_cmd &sdmmc_cd &sdmmc_bus4>;
 +	vmmc-supply = <&vcc_sd>;
 +	vqmmc-supply = <&vcc_sd>;
-+	status = "disabled";
++	status = "okay";
 +};
 +
 +/* SDIO Wi-Fi: BCM4339 in an Ampak AP6335, SDR104 @ 100 MHz.
@@ -520,6 +588,20 @@ index 000000000..90959be70
 +&cpu3 { /delete-property/ operating-points-v2; };
 +
 +&pinctrl {
++	usb_host {
++		host_vbus_drv: host-vbus-drv {
++			rockchip,pins = <0 RK_PB5 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		otg_vbus_drv: otg-vbus-drv {
++			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++
++		usb_5v_en: usb-5v-en {
++			rockchip,pins = <7 RK_PC4 RK_FUNC_GPIO &pcfg_pull_none>;
++		};
++	};
++
 +	headsets {
 +		headsets_det: headset-det {
 +			rockchip,pins = <7 RK_PB5 RK_FUNC_GPIO &pcfg_pull_up>;
