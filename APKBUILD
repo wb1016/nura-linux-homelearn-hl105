@@ -46,6 +46,7 @@ source="
 	0006-ASoC-rt5670-DMIC1-data-pin-and-ADC-clock-DAPM-routes.patch
 	0007-arm-dts-rockchip-add-rk3288-hl105.patch
 	0008-arm-rockchip-add-HL105-board-boot-workarounds.patch
+	0009-arm-rockchip-hl105-enable-PMIC-rails-early.patch
 	$_config
 "
 builddir="$srcdir/linux-$_kernver"
@@ -88,5 +89,6 @@ a662a69fc8995955719b8de1cf9eb8796ec86dd850220cfeeab0d7d7ebfdc07471c7492296fef408
 f5d432a709b0a9be43cc248f7826729c9a00c63e01e6a992e3b15b54ae9b4e8f28ebb8432df80945a174e7bef174227be87ddb07f8cd5e2eb5532afd99de14c5  0006-ASoC-rt5670-DMIC1-data-pin-and-ADC-clock-DAPM-routes.patch
 a68cf410a62f4ac1f7842f123490da9a41cc5d826801ba109a289ba9d60e4ff3cb69f0e0ef7cfa7e0c95588965df4a57d3b0a98ad311cb9146c5903ad7871e0c  0007-arm-dts-rockchip-add-rk3288-hl105.patch
 8a90613f7a3c487d67be4291a0792b480ad40509e8b1260fcce9bdca8e42700ac15e6cec4ab16550c9e21ce8a69357ce184fcfe2e08d8e1dc63fc12c21ca1e79  0008-arm-rockchip-add-HL105-board-boot-workarounds.patch
+55279b6ab7b64a3f550d17a2e17c4fae5b398d9b1c0793acfd577c317f3d3b1f6a0f5b59f72a81374c6a9a2111a5f8f22dd716c7198c36b3494cbefcf237232a  0009-arm-rockchip-hl105-enable-PMIC-rails-early.patch
 534d73527864b2bafaae45628b0d7aa00724654994e5423f8390e849b0fd1673c24bffd28f02ba39f63e6f5aca67f76b5eb8fdd370e105ed122d6138bbfef42f  config-homelearn-hl105.armv7
 "
