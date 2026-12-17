@@ -1,7 +1,4 @@
-# Reference: <https://nura.eco/vendorkernel>
-# Kernel config based on the verified HL105 mainline bring-up configuration.
-# Upstream Linux 7.3.8 plus board patches; no kernel source tree is kept here.
-maintainer="HL105 port maintainers"
+maintainer="Codé Pona <star_tracker@protonmai.com>"
 pkgname=linux-homelearn-hl105
 pkgver=7.3.8
 pkgrel=0
