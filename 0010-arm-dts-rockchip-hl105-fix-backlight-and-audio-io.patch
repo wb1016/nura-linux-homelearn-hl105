@@ -1,0 +1,75 @@
+From: HL105 port maintainers
+Subject: ARM: dts: rockchip: HL105 fix backlight polarity and audio IO domain
+
+The HL105 backlight is driven active-low: with normal PWM polarity a
+higher brightness setting produces a lower duty cycle on the LED and
+the screen gets darker.  Mark the pwm-backlight specifier with
+PWM_POLARITY_INVERTED so the default CIE brightness table maps in the
+expected direction.
+
+The APIO4 audio IO-domain rail is supplied at 1.8 V (RC5T619 LDO2),
+while the RK3288 reset default selects 3.3 V for that domain, causing
+noise and corruption at 32/44.1/48/96 kHz.  Add a fixed 1.8 V
+io_audio_1v8 reference and hook it to &io_domains (GRF_SOC_CON2
+0xff770380 bits 4 and 6 set -> 0x54); flash0 stays at 1.8 V.
+
+---
+--- a/arch/arm/boot/dts/rockchip/rk3288-hl105.dts
++++ b/arch/arm/boot/dts/rockchip/rk3288-hl105.dts
+@@ -47,15 +47,21 @@
+ 
+ 	backlight: backlight {
+ 		compatible = "pwm-backlight";
+-		pwms = <&pwm0 0 35000 0>;		/* 35000 ns period */
++		/* The backlight driver is active-low: a higher PWM duty means
++		 * less light, so use inverted polarity to make brightness
++		 * increase with the PWM duty cycle. */
++		pwms = <&pwm0 0 35000 PWM_POLARITY_INVERTED>;
+ 		enable-gpios = <&gpio7 RK_PA2 GPIO_ACTIVE_HIGH>;
+ 		default-brightness-level = <130>;
+ 	};
+ 
+ 	/* Logical 1.8 V reference for the SDIO0 (APIO3_VDD) IO-domain vsel
+ 	 * bit.  The actual rail is the RC5T619 LDO5 (vcc_wl); this fixed
+-	 * regulator only lets the io-domain driver select the 1.8 V setting
+-	 * early (other IO-domain bits keep their reset defaults). */
++	 * regulator only lets the io-domain driver select the 1.8 V setting.
++	 * The APIO4 audio I/O rail is the RC5T619 LDO2 (ricoh619_ldo2,
++	 * 1.8 V) and needs its vsel bit set too: the SoC reset default is the
++	 * 3.3 V setting, which makes the audio interface noisy at 32/44.1/48/
++	 * 96 kHz. */
+ 	io_wifi_1v8: regulator-io-wifi-1v8 {
+ 		compatible = "regulator-fixed";
+ 		regulator-name = "io_wifi_1v8";
+@@ -65,6 +71,15 @@
+ 		regulator-max-microvolt = <1800000>;
+ 	};
+ 
++	io_audio_1v8: regulator-io-audio-1v8 {
++		compatible = "regulator-fixed";
++		regulator-name = "io_audio_1v8";
++		regulator-always-on;
++		regulator-boot-on;
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++	};
++
+ 	/* USB VBUS controls, matching the vendor usb_control / 5v_en setup:
+ 	 * GPIO7_C4 (otg_5v_gpio) 5 V boost enable, active high;
+ 	 * GPIO0_B5 (host_drv_gpio) host0 switch, active high;
+@@ -384,9 +399,13 @@
+ &io_domains {
+ 	status = "okay";
+ 
+-	/* SDIO0 (APIO3_VDD) is 1.8 V on the AP6335; leave the other IO
+-	 * domains at their reset defaults (GRF 0x380 = 0x4, flash0 1.8 V). */
++	/* SDIO0 (APIO3_VDD, bit4) and audio (APIO4_VDD, bit6) are 1.8 V.
++	 * The other modelled domains are left alone; flash0 (bit2) stays at
++	 * its 1.8 V reset default and must never be set to 3.3 V on this
++	 * board.  The driver sets bit4 and bit6 in GRF_SOC_CON2 (0xff770380),
++	 * giving 0x14 -> 0x54. */
+ 	wifi-supply = <&io_wifi_1v8>;
++	audio-supply = <&io_audio_1v8>;
+ };
+ 
+ &hdmi {

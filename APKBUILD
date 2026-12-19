@@ -47,6 +47,7 @@ source="
 	0007-arm-dts-rockchip-add-rk3288-hl105.patch
 	0008-arm-rockchip-add-HL105-board-boot-workarounds.patch
 	0009-arm-rockchip-hl105-enable-PMIC-rails-early.patch
+	0010-arm-dts-rockchip-hl105-fix-backlight-and-audio-io.patch
 	$_config
 "
 builddir="$srcdir/linux-$_kernver"
@@ -90,5 +91,6 @@ f5d432a709b0a9be43cc248f7826729c9a00c63e01e6a992e3b15b54ae9b4e8f28ebb8432df80945
 a1e8d6e63ac0ce1345f9fb4f8143f2c5109b25fa09d7b0e26c39501513541f29f6df572794db46803782356f8d412c1d0ac769fbe854e48b2cdd3501a1813291  0007-arm-dts-rockchip-add-rk3288-hl105.patch
 8a90613f7a3c487d67be4291a0792b480ad40509e8b1260fcce9bdca8e42700ac15e6cec4ab16550c9e21ce8a69357ce184fcfe2e08d8e1dc63fc12c21ca1e79  0008-arm-rockchip-add-HL105-board-boot-workarounds.patch
 d1b70221d5a83ac484caac3558aeb5aebcae9b50f7b59b81d5b7e08e1c0007cf581dd73dd56c527c965a3a01464eed1febac3abd2cce75cc551a4721b20c6e91  0009-arm-rockchip-hl105-enable-PMIC-rails-early.patch
-534d73527864b2bafaae45628b0d7aa00724654994e5423f8390e849b0fd1673c24bffd28f02ba39f63e6f5aca67f76b5eb8fdd370e105ed122d6138bbfef42f  config-homelearn-hl105.armv7
+4e03ac93288a78f5f11448bb7e96d731f0be01fbe0eb244767b1a5f9c9ae03681d9d10b31258604179c09a36c1554d42803433ff9c74fbc99f6be6bfac8dbb0e  0010-arm-dts-rockchip-hl105-fix-backlight-and-audio-io.patch
+75384a4eb5225d223a240314ad12ed47117ca16460ab4b21b9cfc9a690d98ce03b380edea5732418dfdddf0599198eea2438bb67457c73f4faafd431b21f4150  config-homelearn-hl105.armv7
 "
