@@ -1,4 +1,4 @@
-From: HL105 port maintainers
+From: Codé Pona <star_tracker@protonmai.com>
 Subject: dt-bindings: bluetooth: add brcm,bcm4339-bt
 
 The Bluetooth half of the Ampak AP6335 (BCM4339 / BCM4335C0) is wired to

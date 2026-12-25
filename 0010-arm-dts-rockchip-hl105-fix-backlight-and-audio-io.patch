@@ -1,4 +1,4 @@
-From: HL105 port maintainers
+From: Codé Pona <star_tracker@protonmai.com>
 Subject: ARM: dts: rockchip: HL105 fix backlight polarity and audio IO domain
 
 The HL105 backlight is driven active-low: with normal PWM polarity a

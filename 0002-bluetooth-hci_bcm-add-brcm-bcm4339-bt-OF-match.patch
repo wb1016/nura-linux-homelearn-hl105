@@ -1,4 +1,4 @@
-From: HL105 port maintainers
+From: Codé Pona <star_tracker@protonmai.com>
 Subject: Bluetooth: hci_bcm: add brcm,bcm4339-bt OF match
 
 The controller identifies itself as BCM4335C0 (LMP subversion 0x6109),

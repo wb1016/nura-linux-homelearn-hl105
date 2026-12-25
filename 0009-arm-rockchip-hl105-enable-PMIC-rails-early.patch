@@ -1,4 +1,4 @@
-From: HL105 port maintainers
+From: Codé Pona <star_tracker@protonmai.com>
 Subject: ARM: rockchip: HL105: enable PMIC rails and SDIO 1.8 V IO domain
 
 The RC5T619 PMIC is reset to a low-power state on a cold boot: DCDC3

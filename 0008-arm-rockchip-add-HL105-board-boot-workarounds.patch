@@ -1,4 +1,4 @@
-From: HL105 port maintainers
+From: Codé Pona <star_tracker@protonmai.com>
 Subject: ARM: rockchip: add HL105 board boot workarounds
 
 Two init-time hangs were found while bringing up the HL105 with the stock

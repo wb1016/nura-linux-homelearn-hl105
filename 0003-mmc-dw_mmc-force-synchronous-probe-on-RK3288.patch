@@ -1,4 +1,4 @@
-From: HL105 port maintainers
+From: Codé Pona <star_tracker@protonmai.com>
 Subject: mmc: dw_mmc: force synchronous probe on RK3288/HL105
 
 With PROBE_PREFER_ASYNCHRONOUS the DW-MMC probe hangs holding the device
